@@ -1,3 +1,7 @@
+const SEARCH_ALIASES = new Map([
+  ['revealive', 'reveal live reveallive'],
+]);
+
 function text(value) {
   return typeof value === 'string' ? value : '';
 }
@@ -9,6 +13,9 @@ export function normalizeQuery(value) {
 export function searchableText(item) {
   return [
     item.title,
+    item.id,
+    text(item.id).replaceAll('-', ' '),
+    SEARCH_ALIASES.get(item.id),
     item.description,
     item.kind,
     item.status,

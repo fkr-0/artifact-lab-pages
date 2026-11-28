@@ -196,6 +196,35 @@ async function walkRegularFiles(root, current = root) {
   for (const entry of await readdir(current)) files.push(...(await walkRegularFiles(root, join(current, entry))));
   return files.sort();
 }
+async function stageShortLinks(root, routes, assets) {
+  const files = [];
+  for (const { id, state, path } of routes) {
+    const match = /^artifacts\/([a-z0-9][a-z0-9-]*)\/[a-zA-Z0-9][a-zA-Z0-9._+-]*\/index\.html$/u.exec(path);
+    if (state !== 'staged' || !match || match[1] !== id || !Object.hasOwn(assets, path)) continue;
+
+    const directory = join(root, id);
+    const output = join(directory, 'index.html');
+    if (await exists(directory)) continue;
+
+    const target = '/' + path;
+    const html = [
+      '<!doctype html>',
+      '<html lang="en">',
+      '<head>',
+      '<meta charset="utf-8">',
+      '<title>Open artifact</title>',
+      '<meta http-equiv="refresh" content="0; url=' + target + '">',
+      '</head>',
+      '<body><a href="' + target + '">Open artifact</a></body>',
+      '</html>',
+      '',
+    ].join('\n');
+    await mkdir(directory);
+    await writeFile(output, html, { flag: 'wx' });
+    files.push({ path: id + '/index.html', sha256: await sha256(output), bytes: Buffer.byteLength(html) });
+  }
+  return files;
+}
 function validateHandoff(handoff) {
   if (!handoff || ![HANDOFF_SCHEMA, MONOREPO_HANDOFF_SCHEMA].includes(handoff.schemaVersion)) {
     throw new Error('Unrecognized V13.5 publication handoff schema.');
@@ -524,8 +553,9 @@ export async function stageQualifiedV13_5({
     if (await sha256(output) !== hash) throw new Error('Bewusstsein publication hash mismatch: ' + targetPath);
     supplementalFiles.push({ path: targetPath, sha256: hash, bytes: info.size });
   }
+  const shortLinks = await stageShortLinks(stageRoot, nativeRoutes.entries, assetManifest.files);
   const stagedFiles = await walkRegularFiles(stageRoot);
-  if (stagedFiles.length !== sourceFiles.length + supplementalFiles.length) {
+  if (stagedFiles.length !== sourceFiles.length + supplementalFiles.length + shortLinks.length) {
     throw new Error('Staged V13.5 file count changed during publication copy.');
   }
 
@@ -553,6 +583,7 @@ export async function stageQualifiedV13_5({
       hashedFiles: hashedFileCount,
     },
     supplements: {
+      shortLinks,
       bewusstsein: {
         route: '/bewusstsein/',
         pdf: '/bewusstsein/bewusstsein.pdf',

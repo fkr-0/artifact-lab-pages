@@ -13,6 +13,20 @@ test('search and facets match V12-style discovery expectations', () => {
   assert.deepEqual(facetValues(items, 'kind'), ['application', 'document']);
 });
 
+test('search finds artifacts by slug and common Revealive spellings', () => {
+  const candidates = [
+    ...items,
+    { id: 'inf-arrange', title: 'Canvas Studio' },
+    { id: 'revealive', title: 'Revealive' },
+  ];
+  for (const query of ['inf-arrange', 'inf arrange']) {
+    assert.deepEqual(filterArtifacts(candidates, { query }).map((item) => item.id), ['inf-arrange']);
+  }
+  for (const query of ['Revealive', 'Reveallive', 'reveal live']) {
+    assert.deepEqual(filterArtifacts(candidates, { query }).map((item) => item.id), ['revealive']);
+  }
+});
+
 test('favorites are an optional filter rather than launch authority', () => {
   assert.deepEqual(filterArtifacts(items, { favoritesOnly: true, favoriteIds: new Set(['meme-lab']) }).map((x) => x.id), ['meme-lab']);
   assert.equal(filterArtifacts(items).length, 2);
