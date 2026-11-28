@@ -96,7 +96,10 @@ async function fixture({
     availability: 'verified', url: '/' + bewPrefix + 'index.html' });
   files['catalog.json'] = JSON.stringify(mockCatalog);
   const mockRoutes = JSON.parse(files['route-manifest.json']);
-  mockRoutes.entries.push({ id: 'bewusstsein', path: bewPrefix + 'index.html', state: 'staged' });
+  mockRoutes.entries.push(
+    { id: 'bewusstsein', path: bewPrefix + 'index.html', state: 'staged' },
+    { id: 'revealive', path: 'artifacts/revealive/0.1.0/index.html', state: 'staged' },
+  );
   files['route-manifest.json'] = JSON.stringify(mockRoutes);
 
   for (const [path, contents] of Object.entries(files)) {
@@ -168,6 +171,12 @@ test('qualified V13.5 handoff becomes the complete Pages stage', async () => {
   assert.equal(result.receipt.v13_5.missingV12Local, 0);
   assert.match(await readFile(join(output, 'meme-lab', 'meme-lab.html'), 'utf8'), /Meme Lab/);
   assert.match(await readFile(join(output, 'artifacts', 'revealive', '0.1.0', 'index.html'), 'utf8'), /Revealive/);
+  const alias = await readFile(join(output, 'revealive/index.html'), 'utf8');
+  assert.match(alias, /http-equiv="refresh" content="0; url=\/artifacts\/revealive\/0\.1\.0\/index\.html"/);
+  assert.match(alias, /href="\/artifacts\/revealive\/0\.1\.0\/index\.html"/);
+  assert.deepEqual(result.receipt.supplements.shortLinks, [{
+    path: 'revealive/index.html', sha256: digest(alias), bytes: Buffer.byteLength(alias),
+  }]);
   assert.match(await readFile(join(output, 'bewusstsein/index.html'), 'utf8'), /bewusstsein.pdf/);
   assert.match(await readFile(join(output, 'bewusstsein/lesen.html'), 'utf8'), /Bewusstsein/);
   assert.ok((await readFile(join(output, 'bewusstsein/bewusstsein.pdf'))).subarray(0, 5).equals(Buffer.from('%PDF-')));
@@ -298,6 +307,7 @@ test('Killer Sudoku staged native route and executable hashes are checked', asyn
   const { artifacts, v13, output } = await fixture({ killer: true });
   await stageQualifiedV13_5({ artifactRoot: artifacts, v13Root: v13, outDir: output, artifactSourceRevision: 'a'.repeat(40), v13Revision: 'b'.repeat(40) });
   assert.match(await readFile(join(output, 'artifacts/killer-sudoku-lab/1.0.0/index.html'), 'utf8'), /qualified Killer Sudoku/);
+  assert.match(await readFile(join(output, 'killer-sudoku-lab/index.html'), 'utf8'), /href="\/artifacts\/killer-sudoku-lab\/1\.0\.0\/index\.html"/);
   await writeFile(join(v13, 'dist/artifacts/killer-sudoku-lab/1.0.0/app.mjs'), 'tampered');
   await assert.rejects(stageQualifiedV13_5({ artifactRoot: artifacts, v13Root: v13, outDir: output, artifactSourceRevision: 'a'.repeat(40), v13Revision: 'b'.repeat(40) }), /hash mismatch.*killer-sudoku-lab.*app.mjs/);
 });
